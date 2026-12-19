@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace MacBinaryReader.Utilities;
 
@@ -9,8 +11,11 @@ public static class Crc16
 {
     private const ushort Polynomial = 0x1021;
 
-    // Four tables of 256 entries. Table k holds the CRC of a byte followed by k zero bytes, so four bytes can be
-    // folded into the CRC with four independent lookups (slicing by four).
+    // The number of bytes folded into the CRC at a time.
+    private const int Slice = 8;
+
+    // Eight tables of 256 entries. Table k holds the CRC of a byte followed by k zero bytes, so eight bytes can be
+    // folded into the CRC with eight independent lookups (slicing by eight).
     private static readonly ushort[] s_tables = CreateTables();
 
     /// <summary>
@@ -21,22 +26,29 @@ public static class Crc16
     /// <returns>The CRC.</returns>
     public static ushort Compute(ReadOnlySpan<byte> data, ushort crc = 0)
     {
-        ReadOnlySpan<ushort> tables = s_tables;
-        ReadOnlySpan<ushort> t0 = tables[..256];
-        ReadOnlySpan<ushort> t1 = tables.Slice(256, 256);
-        ReadOnlySpan<ushort> t2 = tables.Slice(512, 256);
-        ReadOnlySpan<ushort> t3 = tables.Slice(768, 256);
+        ref ushort tables = ref MemoryMarshal.GetArrayDataReference(s_tables);
+        ref byte source = ref MemoryMarshal.GetReference(data);
+        int length = data.Length;
+        int offset = 0;
         uint value = crc;
-        while (data.Length >= 4)
+        for (; offset + Slice <= length; offset += Slice)
         {
-            uint word = BinaryPrimitives.ReadUInt32BigEndian(data) ^ (value << 16);
-            value = (uint)(t3[(byte)(word >> 24)] ^ t2[(byte)(word >> 16)] ^ t1[(byte)(word >> 8)] ^ t0[(byte)word]);
-            data = data[4..];
+            ulong word = BinaryPrimitives.ReadUInt64BigEndian(MemoryMarshal.CreateReadOnlySpan(ref Unsafe.Add(ref source, offset), Slice))
+                ^ ((ulong)value << 48);
+            value = (uint)(
+                Unsafe.Add(ref tables, 7 * 256 + (int)(word >> 56)) ^
+                Unsafe.Add(ref tables, 6 * 256 + (int)((word >> 48) & 0xFF)) ^
+                Unsafe.Add(ref tables, 5 * 256 + (int)((word >> 40) & 0xFF)) ^
+                Unsafe.Add(ref tables, 4 * 256 + (int)((word >> 32) & 0xFF)) ^
+                Unsafe.Add(ref tables, 3 * 256 + (int)((word >> 24) & 0xFF)) ^
+                Unsafe.Add(ref tables, 2 * 256 + (int)((word >> 16) & 0xFF)) ^
+                Unsafe.Add(ref tables, 1 * 256 + (int)((word >> 8) & 0xFF)) ^
+                Unsafe.Add(ref tables, (int)(word & 0xFF)));
         }
 
-        foreach (byte b in data)
+        for (; offset < length; offset++)
         {
-            value = (ushort)((value << 8) ^ t0[(byte)((value >> 8) ^ b)]);
+            value = (ushort)((value << 8) ^ Unsafe.Add(ref tables, (int)(((value >> 8) ^ Unsafe.Add(ref source, offset)) & 0xFF)));
         }
 
         return (ushort)value;
@@ -44,7 +56,7 @@ public static class Crc16
 
     private static ushort[] CreateTables()
     {
-        var tables = new ushort[4 * 256];
+        var tables = new ushort[Slice * 256];
         for (int i = 0; i < 256; i++)
         {
             int crc = i << 8;
@@ -56,7 +68,7 @@ public static class Crc16
             tables[i] = (ushort)crc;
         }
 
-        for (int k = 1; k < 4; k++)
+        for (int k = 1; k < Slice; k++)
         {
             for (int i = 0; i < 256; i++)
             {

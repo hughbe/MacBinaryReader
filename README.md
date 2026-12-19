@@ -137,7 +137,7 @@ it. Each part starts on a multiple of 128 bytes.
 | `FinderFlags` | The Finder flags, with `GetColor()` for the label colour. |
 | `String4`, `String63` | A four-character code and a Mac OS Roman name, stored inline without allocating. |
 | `MacRoman` | Decodes Mac OS Roman. |
-| `Crc16` | CRC-16/XMODEM, computed four bytes at a time. |
+| `Crc16` | CRC-16/XMODEM, computed eight bytes at a time. |
 
 ## Building
 
@@ -162,16 +162,17 @@ its name.
 dotnet run --project benchmarks -c Release
 ```
 
-Results on an Apple M4 with .NET 10, with other work running on the machine:
+Results on an Apple M4 with .NET 10, measured while the machine was heavily loaded (load average above 40), so an idle
+machine runs faster:
 
 | Benchmark | Mean | Allocated |
 |-----------|-----:|----------:|
-| Parse header | 217 ns | 0 B |
-| Detect MacBinary | 135 ns | 0 B |
-| Header CRC | 129 ns | 0 B |
-| Open file | 176 ns | 184 B |
-| Read a 15,333-byte data fork | 833 ns | 15,360 B |
-| File name to string | 22 ns | 40 B |
+| Parse header | 234 ns | 0 B |
+| Detect MacBinary | 134 ns | 0 B |
+| Header CRC | 128 ns | 0 B |
+| Open file | 203 ns | 184 B |
+| Read a 15,333-byte data fork | 1.4 µs | 15,360 B |
+| File name to string | 31 ns | 40 B |
 
 ## Tests
 
