@@ -14,7 +14,7 @@ boards are MacBinary.
 - Reads the forks on demand, as byte arrays or by copying them to a stream
 - Parses the header without allocating
 - Computes the CRC with `System.IO.Hashing`, which uses carry-less multiplication where the processor has it
-- Decodes names with [MacOSRoman](https://github.com/hughbe/MacOSRoman), and depends on nothing else
+- Reads the name, type, creator and dates as [MacTypes](https://github.com/hughbe/MacTypes) types, and decodes the comment with [MacOSRoman](https://github.com/hughbe/MacOSRoman)
 
 ## Installation
 
@@ -95,10 +95,9 @@ if (header.FileType.Equals("XLBN") && header.Creator.Equals("XCEL"))
 | Offset | Size | Property | Description |
 |-------:|-----:|----------|-------------|
 | 0 | 1 | `OldVersion` | Always 0. |
-| 1 | 1 | `FileNameLength` | 1 to 63. |
-| 2 | 63 | `FileName` | Mac OS Roman. |
-| 65 | 4 | `FileType` | Such as `TEXT`. |
-| 69 | 4 | `Creator` | Such as `ttxt`. |
+| 1 | 64 | `FileName` | A `Str63`: a length byte, 0 to 63, then the name in Mac OS Roman. |
+| 65 | 4 | `FileType` | A `FourCharCode`, such as `TEXT`. |
+| 69 | 4 | `Creator` | A `FourCharCode`, such as `ttxt`. |
 | 73 | 1 | `FinderFlags` | The high byte of the Finder flags. |
 | 74 | 1 | | Always 0. |
 | 75 | 2 | `VerticalPosition` | The icon's position in its window. |
@@ -108,7 +107,7 @@ if (header.FileType.Equals("XLBN") && header.Creator.Equals("XCEL"))
 | 82 | 1 | | Always 0. |
 | 83 | 4 | `DataForkLength` | |
 | 87 | 4 | `ResourceForkLength` | |
-| 91 | 4 | `CreationDate` | Seconds since 1 January 1904, local time. |
+| 91 | 4 | `CreationDate` | A `MacTimestamp`: seconds since 1 January 1904, local time. |
 | 95 | 4 | `ModificationDate` | |
 | 99 | 2 | `CommentLength` | MacBinary II and III. |
 | 101 | 1 | `FinderFlags` | The low byte of the Finder flags, MacBinary II and III. |
@@ -134,10 +133,13 @@ it. Each part starts on a multiple of 128 bytes.
 
 | Type | Description |
 |------|-------------|
-| `MacBinaryTimestamp` | Seconds since 1 January 1904, with `ToDateTime()` and `FromDateTime()`. |
 | `FinderFlags` | The Finder flags, with `GetColor()` for the label colour. |
-| `String4`, `String63` | A four-character code and a Mac OS Roman name, stored inline without allocating. |
 | `Crc16` | CRC-16/XMODEM, computed with `System.IO.Hashing`. |
+
+The file name, the four-character codes and the dates use the types of
+[MacTypes](https://github.com/hughbe/MacTypes): `Str63`, `FourCharCode` and `MacTimestamp`. They are stored inline
+without allocating. `MacTimestamp.ToDateTime()` gives the wall-clock time the Mac stored, as a `DateTime` of
+`Unspecified` kind, since classic Mac OS recorded local time with no time zone.
 
 ## Building
 
