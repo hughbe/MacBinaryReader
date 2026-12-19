@@ -13,7 +13,8 @@ boards are MacBinary.
 - Tells MacBinary from other data with `MacBinaryHeader.IsMacBinary`, without throwing
 - Reads the forks on demand, as byte arrays or by copying them to a stream
 - Parses the header without allocating
-- No dependencies beyond .NET
+- Computes the CRC with `System.IO.Hashing`, which uses carry-less multiplication where the processor has it, and
+  depends on nothing else
 
 ## Installation
 
@@ -137,7 +138,7 @@ it. Each part starts on a multiple of 128 bytes.
 | `FinderFlags` | The Finder flags, with `GetColor()` for the label colour. |
 | `String4`, `String63` | A four-character code and a Mac OS Roman name, stored inline without allocating. |
 | `MacRoman` | Decodes Mac OS Roman. |
-| `Crc16` | CRC-16/XMODEM, computed eight bytes at a time. |
+| `Crc16` | CRC-16/XMODEM, computed with `System.IO.Hashing`. |
 
 ## Building
 
@@ -162,17 +163,17 @@ its name.
 dotnet run --project benchmarks -c Release
 ```
 
-Results on an Apple M4 with .NET 10, measured while the machine was heavily loaded (load average above 40), so an idle
+Results on an Apple M4 with .NET 10, measured while the machine was heavily loaded (load average around 30), so an idle
 machine runs faster:
 
 | Benchmark | Mean | Allocated |
 |-----------|-----:|----------:|
-| Parse header | 234 ns | 0 B |
-| Detect MacBinary | 134 ns | 0 B |
-| Header CRC | 128 ns | 0 B |
-| Open file | 203 ns | 184 B |
-| Read a 15,333-byte data fork | 1.4 µs | 15,360 B |
-| File name to string | 31 ns | 40 B |
+| Parse header | 146 ns | 0 B |
+| Detect MacBinary | 29 ns | 0 B |
+| Header CRC | 26 ns | 0 B |
+| Open file | 117 ns | 184 B |
+| Read a 15,333-byte data fork | 720 ns | 15,360 B |
+| File name to string | 18 ns | 40 B |
 
 ## Tests
 
@@ -183,7 +184,7 @@ another MacBinary II encoder.
 
 ## Requirements
 
-- .NET 9.0 or later
+- .NET 10.0 or later
 
 ## License
 
