@@ -1,5 +1,6 @@
 using System.Buffers;
 using MacBinaryReader.Utilities;
+using MacOSRoman;
 
 namespace MacBinaryReader;
 

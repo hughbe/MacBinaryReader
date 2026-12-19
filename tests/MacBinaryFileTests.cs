@@ -255,24 +255,6 @@ public class MacBinaryFileTests
         Assert.Equal(0, FinderFlags.HasBundle.GetColor());
     }
 
-    [Fact]
-    public void MacRoman_DecodesEveryByte()
-    {
-        byte[] all = new byte[256];
-        for (int i = 0; i < all.Length; i++)
-        {
-            all[i] = (byte)i;
-        }
-
-        string text = MacRoman.GetString(all);
-        Assert.Equal(256, text.Length);
-        Assert.Equal('A', text[0x41]);
-        Assert.Equal('Ä', text[0x80]);
-        Assert.Equal('€', text[0xDB]);
-        Assert.Equal('\uF8FF', text[0xF0]);
-        Assert.Equal('ˇ', text[0xFF]);
-    }
-
     private sealed class UnseekableStream(byte[] data) : MemoryStream(data)
     {
         public override bool CanSeek => false;

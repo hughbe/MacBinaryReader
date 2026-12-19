@@ -13,8 +13,8 @@ boards are MacBinary.
 - Tells MacBinary from other data with `MacBinaryHeader.IsMacBinary`, without throwing
 - Reads the forks on demand, as byte arrays or by copying them to a stream
 - Parses the header without allocating
-- Computes the CRC with `System.IO.Hashing`, which uses carry-less multiplication where the processor has it, and
-  depends on nothing else
+- Computes the CRC with `System.IO.Hashing`, which uses carry-less multiplication where the processor has it
+- Decodes names with [MacOSRoman](https://github.com/hughbe/MacOSRoman), and depends on nothing else
 
 ## Installation
 
@@ -137,7 +137,6 @@ it. Each part starts on a multiple of 128 bytes.
 | `MacBinaryTimestamp` | Seconds since 1 January 1904, with `ToDateTime()` and `FromDateTime()`. |
 | `FinderFlags` | The Finder flags, with `GetColor()` for the label colour. |
 | `String4`, `String63` | A four-character code and a Mac OS Roman name, stored inline without allocating. |
-| `MacRoman` | Decodes Mac OS Roman. |
 | `Crc16` | CRC-16/XMODEM, computed with `System.IO.Hashing`. |
 
 ## Building
