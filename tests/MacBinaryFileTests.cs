@@ -1,4 +1,4 @@
-using MacBinaryReader.Utilities;
+using MacTypes;
 
 namespace MacBinaryReader.Tests;
 
@@ -36,6 +36,9 @@ public class MacBinaryFileTests
             Assert.Equal(creator, (string)header.Creator);
             Assert.Equal(created, header.CreationDate.ToDateTime());
             Assert.Equal(modified, header.ModificationDate.ToDateTime());
+            // Classic Mac OS stored local time with no time zone, so the dates are wall-clock times.
+            Assert.Equal(DateTimeKind.Unspecified, header.CreationDate.ToDateTime().Kind);
+            Assert.Equal(created.ToString("s"), header.CreationDate.ToString());
             Assert.Equal((uint)data.Length, header.DataForkLength);
             Assert.Equal((uint)resource.Length, header.ResourceForkLength);
             Assert.Equal(data, file.GetDataFork());
@@ -61,7 +64,7 @@ public class MacBinaryFileTests
         using var stream = File.OpenRead(Path.Combine("Samples", "Mac Roman Name.mb2"));
         var header = new MacBinaryFile(stream).Header;
         Assert.Equal(MacBinaryVersion.MacBinaryII, header.Version);
-        Assert.Equal(8, header.FileNameLength);
+        Assert.Equal(8, header.FileName.Length);
         Assert.Equal([0x52, 0x8E, 0x73, 0x75, 0x6D, 0x8E, 0x20, 0xC4], header.FileName.Bytes.ToArray());
         Assert.Equal("Résumé ƒ", header.FileName.ToString());
         Span<char> buffer = stackalloc char[63];
@@ -240,12 +243,48 @@ public class MacBinaryFileTests
     }
 
     [Fact]
-    public void String4_FromString_RoundTrips()
+    public void Header_TypeAndCreator_AreFourCharCodes()
     {
-        var code = String4.FromString("XCEL");
-        Assert.Equal(0x5843454Cu, code.Value);
-        Assert.Equal("XCEL", code.ToString());
-        Assert.Throws<ArgumentException>("value", () => String4.FromString("XCE"));
+        byte[] bytes = File.ReadAllBytes(Path.Combine("Samples", "Expenses.mb2"))[..MacBinaryHeader.Size];
+        var header = new MacBinaryHeader(bytes);
+        Assert.Equal(FourCharCode.FromString("XLBN"), header.FileType);
+        Assert.Equal(0x5843454Cu, header.Creator.Value);
+        Assert.True(header.Creator == "XCEL");
+    }
+
+    [Fact]
+    public void Header_MacRomanCreator_DecodesIt()
+    {
+        // A creator with a character outside ASCII: 0xC4 is ƒ in Mac OS Roman.
+        byte[] bytes = File.ReadAllBytes(Path.Combine("Samples", "Expenses.mb1"))[..MacBinaryHeader.Size];
+        bytes[69] = 0xC4;
+        var header = new MacBinaryHeader(bytes);
+        Assert.Equal("ƒCEL", header.Creator.ToString());
+        Assert.Equal(FourCharCode.FromString("ƒCEL"), header.Creator);
+    }
+
+    [Fact]
+    public void Header_NulInName_IsPartOfTheName()
+    {
+        // The length byte counts the name, so a NUL inside it is kept rather than ending the name.
+        byte[] bytes = File.ReadAllBytes(Path.Combine("Samples", "Expenses.mb1"))[..MacBinaryHeader.Size];
+        bytes[1] = 3;
+        bytes[2] = (byte)'A';
+        bytes[3] = 0;
+        bytes[4] = (byte)'B';
+        var header = new MacBinaryHeader(bytes);
+        Assert.Equal(3, header.FileName.Length);
+        Assert.Equal("A\0B", header.FileName.ToString());
+    }
+
+    [Fact]
+    public void Header_63ByteName_ReadsAllOfIt()
+    {
+        byte[] bytes = File.ReadAllBytes(Path.Combine("Samples", "Expenses.mb1"))[..MacBinaryHeader.Size];
+        bytes[1] = Str63.Capacity;
+        bytes.AsSpan(2, Str63.Capacity).Fill((byte)'x');
+        var header = new MacBinaryHeader(bytes);
+        Assert.Equal(new string('x', Str63.Capacity), header.FileName.ToString());
     }
 
     [Fact]

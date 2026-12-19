@@ -81,8 +81,8 @@ sealed class InfoCommand : Command<InputSettings>
             Row("Protected", header.IsProtected);
             Row("Data fork", $"{header.DataForkLength} bytes at {file.DataForkOffset}");
             Row("Resource fork", $"{header.ResourceForkLength} bytes at {file.ResourceForkOffset}");
-            Row("Created", header.CreationDate.ToDateTime());
-            Row("Modified", header.ModificationDate.ToDateTime());
+            Row("Created", header.CreationDate);
+            Row("Modified", header.ModificationDate);
             Row("Comment length", header.CommentLength);
             Row("Signature", header.Signature.Value == 0 ? "(none)" : header.Signature.ToString());
             Row("Script", header.ScriptCode);

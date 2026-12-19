@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using MacBinaryReader.Utilities;
+using MacTypes;
 
 namespace MacBinaryReader;
 
@@ -40,24 +41,19 @@ public readonly struct MacBinaryHeader
     public byte OldVersion { get; }
 
     /// <summary>
-    /// Gets the length of the file name in bytes, 1 to 63.
+    /// Gets the file name: the length byte at offset 1, then up to 63 bytes of Mac OS Roman text.
     /// </summary>
-    public byte FileNameLength { get; }
-
-    /// <summary>
-    /// Gets the file name, in Mac OS Roman.
-    /// </summary>
-    public String63 FileName { get; }
+    public Str63 FileName { get; }
 
     /// <summary>
     /// Gets the file type, such as <c>TEXT</c>.
     /// </summary>
-    public String4 FileType { get; }
+    public FourCharCode FileType { get; }
 
     /// <summary>
     /// Gets the file's creator, such as <c>ttxt</c>.
     /// </summary>
-    public String4 Creator { get; }
+    public FourCharCode Creator { get; }
 
     /// <summary>
     /// Gets the Finder flags: the high byte from offset 73, and in MacBinary II and III the low byte from offset 101.
@@ -95,14 +91,14 @@ public readonly struct MacBinaryHeader
     public uint ResourceForkLength { get; }
 
     /// <summary>
-    /// Gets the date the file was created.
+    /// Gets the date the file was created, in the local time of the Mac that wrote it.
     /// </summary>
-    public MacBinaryTimestamp CreationDate { get; }
+    public MacTimestamp CreationDate { get; }
 
     /// <summary>
-    /// Gets the date the file was last modified.
+    /// Gets the date the file was last modified, in the local time of the Mac that wrote it.
     /// </summary>
-    public MacBinaryTimestamp ModificationDate { get; }
+    public MacTimestamp ModificationDate { get; }
 
     /// <summary>
     /// Gets the length of the Finder's Get Info comment that follows the resource fork (MacBinary II and III).
@@ -112,7 +108,7 @@ public readonly struct MacBinaryHeader
     /// <summary>
     /// Gets the signature at offset 102: <c>mBIN</c> in MacBinary III.
     /// </summary>
-    public String4 Signature { get; }
+    public FourCharCode Signature { get; }
 
     /// <summary>
     /// Gets the script of the file name (<c>fdScript</c>, MacBinary III).
@@ -182,26 +178,25 @@ public readonly struct MacBinaryHeader
             throw new ArgumentException("Invalid MacBinary header: the bytes at offsets 0, 74 and 82 must be 0.", nameof(data));
         }
 
-        if (data[1] > String63.Size)
+        if (data[1] > Str63.Capacity)
         {
-            throw new ArgumentException($"Invalid MacBinary header: the file name is longer than {String63.Size} bytes.", nameof(data));
+            throw new ArgumentException($"Invalid MacBinary header: the file name is longer than {Str63.Capacity} bytes.", nameof(data));
         }
 
         OldVersion = data[0];
-        FileNameLength = data[1];
-        FileName = new String63(data.Slice(2, FileNameLength));
-        FileType = new String4(data.Slice(65, 4));
-        Creator = new String4(data.Slice(69, 4));
+        FileName = new Str63(data.Slice(1, Str63.Size));
+        FileType = new FourCharCode(data[65..]);
+        Creator = new FourCharCode(data[69..]);
         VerticalPosition = BinaryPrimitives.ReadInt16BigEndian(data[75..]);
         HorizontalPosition = BinaryPrimitives.ReadInt16BigEndian(data[77..]);
         WindowOrFolderId = BinaryPrimitives.ReadInt16BigEndian(data[79..]);
         IsProtected = (data[81] & 0x01) != 0;
         DataForkLength = BinaryPrimitives.ReadUInt32BigEndian(data[83..]);
         ResourceForkLength = BinaryPrimitives.ReadUInt32BigEndian(data[87..]);
-        CreationDate = new MacBinaryTimestamp(data[91..]);
-        ModificationDate = new MacBinaryTimestamp(data[95..]);
+        CreationDate = new MacTimestamp(data[91..]);
+        ModificationDate = new MacTimestamp(data[95..]);
         CommentLength = BinaryPrimitives.ReadUInt16BigEndian(data[99..]);
-        Signature = new String4(data.Slice(102, 4));
+        Signature = new FourCharCode(data[102..]);
         ScriptCode = data[106];
         ExtendedFinderFlags = data[107];
         UnpackedLength = BinaryPrimitives.ReadUInt32BigEndian(data[116..]);
@@ -239,7 +234,7 @@ public readonly struct MacBinaryHeader
     /// <returns><see langword="true"/> if the bytes start with a MacBinary header.</returns>
     public static bool IsMacBinary(ReadOnlySpan<byte> data)
     {
-        if (data.Length < Size || data[0] != 0 || data[74] != 0 || data[82] != 0 || data[1] > String63.Size)
+        if (data.Length < Size || data[0] != 0 || data[74] != 0 || data[82] != 0 || data[1] > Str63.Capacity)
         {
             return false;
         }
